@@ -26,6 +26,11 @@ cd frontend-vue
 npm install
 npm run dev
 
+# Panel de reportes (Laravel)  (Terminal 3)
+cd admin-laravel
+composer install
+php artisan serve
+
 # LISTO! Abrir http://localhost:5173
 
 Usuarios de prueba
