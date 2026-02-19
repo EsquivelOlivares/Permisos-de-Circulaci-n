@@ -1,4 +1,4 @@
-# 🚗 SIGEPER - Permisos de Circulación
+Permisos de Circulación
 
 ## ⚡ INICIO RÁPIDO (5 minutos)
 
