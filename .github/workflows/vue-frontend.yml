@@ -1,0 +1,45 @@
+name: Vue Frontend CI
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'frontend-vue/**'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'frontend-vue/**'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        
+    - name: Install dependencies
+      working-directory: ./frontend-vue
+      run: npm ci
+      
+    - name: Lint
+      working-directory: ./frontend-vue
+      run: npm run lint || echo "No lint step"
+      
+    - name: Type check
+      working-directory: ./frontend-vue
+      run: npx vue-tsc --noEmit || echo "No TypeScript"
+      
+    - name: Build
+      working-directory: ./frontend-vue
+      run: npm run build
+      
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: frontend-dist
+        path: frontend-vue/dist

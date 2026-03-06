@@ -1,0 +1,88 @@
+name: Health Checks & Monitoring
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'  # Cada 15 minutos
+  workflow_dispatch:  # Permite ejecución manual
+
+jobs:
+  health-check:
+    name: Check API Health
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Check Node API
+      id: node_check
+      continue-on-error: true
+      run: |
+        RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" https://tu-api.com/api/health || echo "000")
+        if [ "$RESPONSE" != "200" ]; then
+          echo "status=down" >> $GITHUB_OUTPUT
+          echo "Node API is down (HTTP $RESPONSE)"
+        else
+          echo "status=up" >> $GITHUB_OUTPUT
+        fi
+        
+    - name: Check Laravel API
+      id: laravel_check
+      continue-on-error: true
+      run: |
+        RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" https://tu-admin.com/api/health || echo "000")
+        if [ "$RESPONSE" != "200" ]; then
+          echo "status=down" >> $GITHUB_OUTPUT
+          echo "Laravel API is down (HTTP $RESPONSE)"
+        else
+          echo "status=up" >> $GITHUB_OUTPUT
+        fi
+        
+    - name: Check Frontend
+      id: frontend_check
+      continue-on-error: true
+      run: |
+        RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" https://tu-app.com || echo "000")
+        if [ "$RESPONSE" != "200" ]; then
+          echo "status=down" >> $GITHUB_OUTPUT
+          echo "Frontend is down (HTTP $RESPONSE)"
+        else
+          echo "status=up" >> $GITHUB_OUTPUT
+        fi
+        
+    - name: Send Alert (if down)
+      if: steps.node_check.outputs.status == 'down' || steps.laravel_check.outputs.status == 'down' || steps.frontend_check.outputs.status == 'down'
+      uses: rtCamp/action-slack-notify@v2
+      env:
+        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+        SLACK_COLOR: danger
+        SLACK_TITLE: "⚠️ ALERTA: Servicio caído"
+        SLACK_MESSAGE: |
+          *Node API*: ${{ steps.node_check.outputs.status }}
+          *Laravel API*: ${{ steps.laravel_check.outputs.status }}
+          *Frontend*: ${{ steps.frontend_check.outputs.status }}
+          
+  metrics:
+    name: Collect Metrics
+    runs-on: ubuntu-latest
+    needs: health-check
+    
+    steps:
+    - name: Get Node API Response Time
+      run: |
+        TIME=$(curl -o /dev/null -s -w '%{time_total}\n' https://tu-api.com/api/health || echo "0")
+        echo "RESPONSE_TIME=$TIME" >> $GITHUB_ENV
+        
+    - name: Get Database Connections
+      run: |
+        # Aquí puedes conectar a tu BD y contar conexiones activas
+        echo "DB_CONNECTIONS=5" >> $GITHUB_ENV  # Ejemplo
+        
+    - name: Store metrics
+      run: |
+        echo "Timestamp: $(date)" >> metrics.log
+        echo "Node Response Time: $RESPONSE_TIME" >> metrics.log
+        echo "DB Connections: $DB_CONNECTIONS" >> metrics.log
+        
+    - name: Upload metrics artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: metrics-$(date +%Y%m%d-%H%M%S)
+        path: metrics.log
